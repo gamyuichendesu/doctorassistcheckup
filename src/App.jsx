@@ -27,6 +27,8 @@ function readHash() {
 
 export default function App() {
   const [{ step, device }, setNav] = useState(readHash);
+  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('da-steps-collapsed') === '1'; } catch (e) { return false; } });
+  const toggleBar = () => setCollapsed((c) => { try { localStorage.setItem('da-steps-collapsed', c ? '0' : '1'); } catch (e) { /* ignore */ } return !c; });
   useEffect(() => {
     const on = () => setNav(readHash());
     window.addEventListener('hashchange', on);
@@ -48,7 +50,12 @@ export default function App() {
 
   return (
     <>
-      <div className="shell-top">
+      {collapsed && (
+        <button type="button" className="shell-peek" onClick={toggleBar} aria-expanded="false" aria-controls="shell-top">
+          <span className="dot">{step}</span>{s.title}<span className="muted">· {device === 'desktop' ? 'Desktop' : 'Mobile'}</span><Icon name="down" size={16} />
+        </button>
+      )}
+      <div className="shell-top" id="shell-top" hidden={collapsed}>
         <div className="shell-top-in">
           <span className="brand"><BrandMark /><span>Doctor Assist<small>Prototype · ระบบตรวจสุขภาพ</small></span></span>
           <nav className="steps" aria-label="ขั้นตอน">
@@ -66,9 +73,12 @@ export default function App() {
               </button>
             ))}
           </div>
+          <button type="button" className="icon-btn" aria-label="ยุบแถบขั้นตอน" aria-expanded="true" aria-controls="shell-top" onClick={toggleBar} title="ยุบแถบขั้นตอน">
+            <Icon name="down" size={20} style={{ transform: 'rotate(180deg)' }} />
+          </button>
         </div>
       </div>
-      <div className="stage" key={`${step}-${device}`}>{screen}</div>
+      <div className={`stage${collapsed ? ' stage-full' : ''}`} key={`${step}-${device}`}>{screen}</div>
       <div className="step-footer" style={{ paddingTop: 24 }}>
         {step > 1 ? <button type="button" className="btn btn-ghost" onClick={() => go(step - 1)}><Icon name="left" />{STEPS[step - 2].title}</button> : <span />}
         {step < 4 && <button type="button" className="btn btn-primary" onClick={() => go(step + 1)}>ขั้นถัดไป: {STEPS[step].title}<Icon name="right" /></button>}
