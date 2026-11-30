@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import Icon, { BrandMark } from '../components/Icons.jsx';
 import { Avatar, RebookPanel, ResultForm, useResults, useToast } from '../components/ui.jsx';
 import { DA_PKGS, DA_S } from '../data/packages.js';
@@ -46,7 +46,6 @@ export function StaffDesktop() {
   const doneMap = done[station] || {};
   const need = TODAY_LIST.filter((p) => stationKeys(station, p.pkg));
   const doneCount = need.filter((p) => doneMap[p.id]).length;
-  const pkgCounts = useMemo(() => TODAY_LIST.reduce((a, p) => ({ ...a, [p.pkg]: (a[p.pkg] || 0) + 1 }), {}), []);
   const qq = q.trim().toLowerCase();
   const rows = TODAY_LIST.filter((p) => (slot === 'all' || p.slot === slot) && (!qq || `${p.name} ${p.hn} ${p.appt}`.toLowerCase().includes(qq)));
   const cur = TODAY_LIST.find((p) => p.id === f.curId) || TODAY_LIST[0];
@@ -69,7 +68,7 @@ export function StaffDesktop() {
       </header>
       <main className="page" style={{ maxWidth: 1320 }}>
         <section aria-label="สรุปนัดวันนี้" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 14 }}>
-          <Stat dark label="นัดตรวจสุขภาพวันนี้" value={TODAY_LIST.length} sub={Object.keys(pkgCounts).sort().map((c) => `${c} ${pkgCounts[c]}`).join(' · ')} />
+          <Stat dark label="นัดตรวจสุขภาพวันนี้" value={TODAY_LIST.length} sub="ทุกช่วงเวลา" />
           <Stat label="ต้องตรวจที่จุดนี้" value={need.length} sub="ตามแพ็กเกจของแต่ละคน" />
           <Stat label="บันทึกผลแล้ว" value={doneCount} sub="ที่จุดนี้" color="var(--ok)" />
           <Stat label="ยังไม่บันทึก" value={need.length - doneCount} sub="ที่จุดนี้" color="#A35A00" />
