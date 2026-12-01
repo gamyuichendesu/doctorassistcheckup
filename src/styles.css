@@ -258,3 +258,29 @@ button.m-card { width: 100%; display: flex; color: inherit; font: inherit; }
 .shell-peek .muted { font-weight: 500; }
 .stage-full { min-height: 100vh; }
 @media (max-width: 480px) { .stage-full .phone { height: 100vh; } .shell-peek { bottom: 12px; right: 12px; } }
+
+/* queue page — matches production layout */
+.app-nav-line a { border-radius: 0; padding: 22px 14px; border-bottom: 3px solid transparent; }
+.app-nav-line a:hover { background: none; color: var(--ink); }
+.app-nav-line a[aria-current='page'] { background: none; color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.btn-pill { border-radius: 999px; height: 48px; padding: 0 24px; }
+.qcard { position: relative; background: #fff; border-radius: 16px; box-shadow: 0 2px 10px rgba(16, 22, 46, .06); overflow: hidden; }
+.qcard::before { content: ''; position: absolute; left: 0; top: 36px; width: 6px; height: 108px; border-radius: 0 6px 6px 0; }
+.qcard-general::before { background: var(--primary); }
+.qcard-checkup::before { background: #8E2F8B; }
+.qcard-main { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; padding: 28px 36px 24px; }
+.qcard-toggle { width: calc(100% - 72px); margin: 0 36px; border: none; border-top: 1px solid var(--line); background: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0; font-size: 17px; cursor: pointer; text-align: left; }
+.qcard-chev { width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid var(--primary); color: var(--primary); display: inline-flex; align-items: center; justify-content: center; transition: transform .2s; flex: none; }
+.qcard-more { padding: 4px 36px 24px; }
+.chip { display: inline-flex; align-items: center; height: 36px; padding: 0 18px; border-radius: 999px; font-size: 15px; white-space: nowrap; }
+.chip-new { background: #FDE7EE; color: #C2185B; }
+.chip-checkup { background: var(--ok-bg); color: var(--ok); font-weight: 600; }
+.chip-pkg { background: var(--pkg-bg); color: var(--pkg); }
+.chip-dept { background: #FFF2DF; color: var(--warn); }
+.chip-rights { background: #E9F0FD; color: #2F5BD8; }
+@media (max-width: 720px) {
+  .qcard-main { padding: 22px 20px 18px; }
+  .qcard-toggle { width: calc(100% - 40px); margin: 0 20px; }
+  .qcard-more { padding: 4px 20px 20px; }
+  .chip { height: 32px; padding: 0 12px; font-size: 14px; }
+}
