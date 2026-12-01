@@ -2,15 +2,15 @@ import { useEffect, useState } from 'react';
 import Icon, { BrandMark } from './components/Icons.jsx';
 import { PhoneFrame } from './components/ui.jsx';
 import NurseQueue from './screens/NurseQueue.jsx';
-import { PatientDesktop, PatientMobile, PatientDayOf } from './screens/Patient.jsx';
+import { PatientMobile, PatientDayOf } from './screens/Patient.jsx';
 import { StaffDesktop, StaffMobile } from './screens/Staff.jsx';
 
 /** ขั้นตอนของโฟลว์ตรวจสุขภาพ — devices: อุปกรณ์ที่หน้าจอนั้นรองรับ */
 const STEPS = [
   { id: 1, title: 'ยืนยันนัด / จัดการคิว', who: 'พยาบาล', devices: ['desktop'],
     note: 'แยกการ์ดตรวจทั่วไปและตรวจสุขภาพ ดูข้อมูลที่คนไข้กรอกมา ยืนยันนัด เลือกรายการตรวจและแบ่งตรวจหลายวัน เลื่อนนัด เพิ่มนัด และจองตรวจเพิ่มกรณีตรวจไม่ครบ' },
-  { id: 2, title: 'รับนัด + QR', who: 'ผู้รับบริการ', devices: ['desktop', 'mobile'],
-    note: 'ผู้รับบริการเห็นนัดที่ยืนยันแล้ว QR นัดตรวจ สิ่งที่ต้องเตรียม และคำแนะนำประจำแพ็กเกจ' },
+  { id: 2, title: 'ลงทะเบียน + นัดหมาย', who: 'ผู้รับบริการ', devices: ['mobile'],
+    note: 'ลงทะเบียนตรวจสุขภาพให้ตัวเองหรือคนในครอบครัว (ยินยอม PDPA › แพ็กเกจตามวัย › เลือกสถานที่และวันที่ › ยืนยัน) ดูสถานะนัด QR และยกเลิก/เลื่อนนัด' },
   { id: 3, title: 'วันตรวจ · บันทึกผล', who: 'เจ้าหน้าที่', devices: ['desktop', 'mobile'],
     note: 'Desktop ไม่มีกล้อง: ค้นหาชื่อ/HN/เลขนัดแล้วเลือกคนไข้ · Mobile: สแกน QR กรอกผลรายการเทียบเกณฑ์ ถ้าตรวจไม่ครบนัดวันมาตรวจเพิ่มได้ทันที' },
   { id: 4, title: 'วันตรวจ · แสดง QR', who: 'ผู้รับบริการ', devices: ['mobile'],
@@ -44,7 +44,7 @@ export default function App() {
 
   let screen;
   if (step === 1) screen = <NurseQueue />;
-  if (step === 2) screen = device === 'desktop' ? <PatientDesktop /> : <Mobile s={s}><PatientMobile onGoDayOf={() => go(4, 'mobile')} /></Mobile>;
+  if (step === 2) screen = <Mobile s={s}><PatientMobile onGoDayOf={() => go(4, 'mobile')} /></Mobile>;
   if (step === 3) screen = device === 'desktop' ? <StaffDesktop /> : <Mobile s={s}><StaffMobile /></Mobile>;
   if (step === 4) screen = <Mobile s={s}><PatientDayOf /></Mobile>;
 
