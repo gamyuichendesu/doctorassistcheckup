@@ -1,108 +1,105 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import Icon, { BrandMark } from '../components/Icons.jsx';
-import { Avatar, DateTimeFields, Modal, PrepAdvice, Switch, useToast } from '../components/ui.jsx';
+import { Avatar, DatePicker, DateTimeFields, Modal, PrepAdvice, useToast } from '../components/ui.jsx';
 import { DA_PKGS } from '../data/packages.js';
 import { QUEUE, NEW_VISIT, examItems, pkgForAge, pkgLabel } from '../data/mock.js';
 import { addDays, thShort, whenText } from '../data/date.js';
 
-const TABS = [['all', 'ทั้งหมด'], ['pending', 'รอยืนยัน'], ['confirmed', 'ยืนยันแล้ว'], ['incomplete', 'ตรวจไม่ครบ · ต้องจองเพิ่ม']];
+const TYPE_TABS = [['all', 'ทั้งหมด'], ['new', 'ตรวจทั่วไป'], ['checkup', 'ตรวจสุขภาพ']];
+const STATUS_OPTS = [['all', 'ทุกสถานะ'], ['pending', 'รอยืนยัน'], ['confirmed', 'ยืนยันแล้ว'], ['incomplete', 'ตรวจไม่ครบ · ต้องจองเพิ่ม']];
+
+/** "25 ต.ค. 2569 เวลา 09:40 น." แบบเดียวกับระบบจริง */
+function cardWhen(r) {
+  if (r.status === 'incomplete') return `ตรวจเมื่อ ${r.examDate}`;
+  if (!r.reqIso) return r.when;
+  const m = r.when.match(/(\d{2}:\d{2}(?:–\d{2}:\d{2})?)/);
+  return `${thShort(r.reqIso)} เวลา ${r.time || (m ? m[1] : '')} น.`;
+}
 
 export default function NurseQueue() {
   const [rows, setRows] = useState(QUEUE);
-  const [tab, setTab] = useState('all');
-  const [sel, setSel] = useState({});
-  const [auto, setAuto] = useState(true);
+  const [type, setType] = useState('all');
+  const [status, setStatus] = useState('all');
+  const [range, setRange] = useState({ from: '2026-11-26', to: '2026-12-31' });
   const [modal, setModal] = useState(null); // { type, id }
   const [toast, flash] = useToast();
 
-  const counts = useMemo(() => rows.reduce((a, r) => ({ ...a, [r.status]: (a[r.status] || 0) + 1 }), { all: rows.length }), [rows]);
-  const visible = rows.filter((r) => tab === 'all' || r.status === tab);
-  const pendVis = visible.filter((r) => r.status === 'pending');
-  const selIds = pendVis.filter((r) => sel[r.id]).map((r) => r.id);
-  const urgent = rows.filter((r) => r.status === 'pending' && r.left < 24).length;
+  const inRange = (r) => !range.from || !r.reqIso || (r.reqIso >= range.from && r.reqIso <= (range.to || '9999'));
+  const base = rows.filter((r) => inRange(r) && (status === 'all' || r.status === status));
+  const count = (t) => base.filter((r) => t === 'all' || r.kind === t).length;
+  const visible = base.filter((r) => type === 'all' || r.kind === type)
+    .sort((a, b) => (a.reqIso || '0000').localeCompare(b.reqIso || '0000'));
   const update = (id, patch) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const cur = rows.find((r) => r.id === modal?.id);
-
-  const approveSelected = () => {
-    setRows((rs) => rs.map((r) => (selIds.includes(r.id) ? { ...r, status: 'confirmed', by: 'nurse', byText: 'ยืนยันโดยพยาบาล 1 ธ.ค. 2569 (อนุมัติแบบกลุ่ม)' } : r)));
-    setSel({});
-    flash(`อนุมัติ ${selIds.length} ราย และส่ง QR พร้อมคำแนะนำแล้ว`);
-  };
 
   return (
     <div>
       <header className="app-head">
-        <div className="app-head-in">
+        <div className="app-head-in" style={{ maxWidth: 1360 }}>
           <span className="brand"><BrandMark />Doctor Assist</span>
-          <nav className="app-nav" aria-label="เมนูหลัก">
+          <nav className="app-nav app-nav-line" aria-label="เมนูหลัก" style={{ justifyContent: 'center' }}>
             <a href="#nav">ตารางนัดหมาย</a>
             <a href="#nav" aria-current="page">จัดการคิว</a>
             <a href="#nav">รายชื่อผู้ป่วย</a>
             <a href="#nav">แดชบอร์ด</a>
-            <a href="#nav">ตั้งค่า</a>
+            <a href="#nav">ตั้งค่า <Icon name="down" size={16} /></a>
           </nav>
           <div className="row" style={{ gap: 10 }}>
-            <Avatar text="พค" size={40} />
-            <div className="stack" style={{ lineHeight: 1.3 }}><strong style={{ fontSize: 14 }}>[ชื่อผู้ใช้]</strong><span className="small muted">พยาบาลคัดกรอง</span></div>
+            <span className="avatar" style={{ width: 44, height: 44, background: '#C9CED9', color: '#fff', fontSize: 15 }}>พค</span>
+            <div className="stack" style={{ lineHeight: 1.3 }}>
+              <strong style={{ fontSize: 14 }}>[ชื่อผู้ใช้]</strong>
+              <span style={{ fontSize: 13 }}>โรงพยาบาลทั่วไปขนาดใหญ่กล้วยน้ำไท</span>
+              <span style={{ fontSize: 13, color: 'var(--primary)' }}>พยาบาล</span>
+            </div>
           </div>
         </div>
       </header>
 
-      <main className="page">
-        <div className="row wrap" style={{ justifyContent: 'space-between', alignItems: 'flex-end', gap: 16 }}>
-          <div className="stack" style={{ gap: 6 }}>
+      <main className="page" style={{ maxWidth: 1360 }}>
+        <div className="row wrap" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
+          <div className="stack" style={{ gap: 8 }}>
             <h1 className="page-title">จัดการคิว</h1>
-            <p className="muted">ข้อมูล ณ 1 ธ.ค. 2569 14:00 น. · นัด 26/11/2569 – 31/12/2569</p>
+            <p className="row muted" style={{ gap: 8 }}><Icon name="calendar" size={18} />ข้อมูล ณ วันที่ {range.from ? `${toSlash(range.from)} – ${toSlash(range.to || range.from)}` : 'ทั้งหมด'}</p>
           </div>
-          <div className="row wrap" style={{ gap: 12, alignItems: 'flex-end' }}>
-            <label className="field" style={{ fontWeight: 400, fontSize: 13, color: 'var(--ink-2)' }}>กรองตามแพทย์
-              <select className="select" style={{ minWidth: 190, height: 44 }}><option>ทั้งหมด</option><option>พญ.ศิริพร วงศ์ใหญ่</option><option>นพ.ธนา เจริญสุข</option></select>
+          <div className="row wrap" style={{ gap: 12 }}>
+            <label className="row wrap" style={{ gap: 10, fontSize: 15, color: 'var(--ink-2)', whiteSpace: 'nowrap' }}>กรองตามแพทย์ :
+              <select className="select" style={{ width: 220, maxWidth: '100%', height: 48 }}><option>ทั้งหมด</option><option>พญ.ศิริพร วงศ์ใหญ่</option><option>นพ.ธนา เจริญสุข</option></select>
+            </label>
+            <DateRange value={range} onChange={setRange} />
+          </div>
+        </div>
+
+        <div className="row wrap" style={{ justifyContent: 'space-between', gap: 12 }}>
+          <div className="seg" role="group" aria-label="ประเภทการตรวจ">
+            {TYPE_TABS.map(([id, label]) => (
+              <button key={id} type="button" className="seg-btn" aria-pressed={type === id} onClick={() => setType(id)}>{label} <span className="n">{count(id)}</span></button>
+            ))}
+          </div>
+          <div className="row wrap" style={{ gap: 10 }}>
+            <label className="row" style={{ gap: 8, fontSize: 14, color: 'var(--ink-2)' }}>สถานะ
+              <select className="select" style={{ height: 42, minWidth: 200 }} value={status} onChange={(e) => setStatus(e.target.value)}>
+                {STATUS_OPTS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+              </select>
             </label>
             <button type="button" className="btn btn-primary" onClick={() => setModal({ type: 'add' })}><Icon name="plus" stroke={2.5} />เพิ่มนัด (Manual)</button>
           </div>
         </div>
 
-        <section className="card row wrap" aria-label="อนุมัติอัตโนมัติ" style={{ gap: '14px 20px', padding: '14px 18px' }}>
-          <Switch on={auto} onChange={setAuto} label="อนุมัติอัตโนมัติ" />
-          <div className="stack" style={{ flex: '1 1 420px', gap: 2 }}>
-            <strong style={{ fontSize: 16 }}>อนุมัติอัตโนมัติภายใน 72 ชั่วโมง · {auto ? 'เปิดอยู่' : 'ปิดอยู่'}</strong>
-            <span className="muted" style={{ fontSize: 14 }}>นัดที่พยาบาลยังไม่ยืนยันภายใน 72 ชม. หลังผู้รับบริการจอง ระบบจะอนุมัติให้ พร้อมส่ง QR และคำแนะนำประจำแพ็กเกจ</span>
-          </div>
-          <span className="pill warn" style={{ fontSize: 14, padding: '6px 12px' }}>ใกล้ครบกำหนด (ไม่ถึง 24 ชม.) {urgent} ราย</span>
-        </section>
-
-        <div className="seg" role="group" aria-label="สถานะนัด">
-          {TABS.map(([id, label]) => (
-            <button key={id} type="button" className="seg-btn" aria-pressed={tab === id} onClick={() => setTab(id)}>{label} <span className="n">{counts[id] || 0}</span></button>
-          ))}
+        <div className="stack" style={{ gap: 18 }}>
+          {visible.length === 0 && <div className="card" style={{ padding: 48, textAlign: 'center', borderStyle: 'dashed' }}><span className="muted">ไม่มีคิวตามตัวกรองที่เลือก</span></div>}
+          {visible.map((r) => <QueueCard key={r.id} r={r} open={(t) => setModal({ type: t, id: r.id })} />)}
         </div>
-
-        {pendVis.length > 0 && (
-          <div className="row wrap" style={{ gap: 12, background: 'var(--primary-soft)', borderRadius: 12, padding: '8px 14px' }}>
-            <label className="check" style={{ padding: 0 }}>
-              <input type="checkbox" checked={selIds.length === pendVis.length}
-                onChange={() => { const all = selIds.length !== pendVis.length; setSel({ ...sel, ...Object.fromEntries(pendVis.map((r) => [r.id, all])) }); }} />
-              เลือกทั้งหมดที่รอยืนยัน ({pendVis.length})
-            </label>
-            <span className="grow" style={{ fontSize: 14, color: 'var(--primary-ink)' }}>เลือกแล้ว {selIds.length} ราย · อนุมัติพร้อมคำแนะนำประจำแพ็กเกจของแต่ละคน</span>
-            <button type="button" className="btn btn-primary" disabled={!selIds.length} onClick={approveSelected}>อนุมัติที่เลือก ({selIds.length})</button>
-          </div>
-        )}
-
-        <div className="stack" style={{ gap: 12 }}>
-          {visible.map((r) => <QueueRow key={r.id} r={r} auto={auto} sel={!!sel[r.id]} onSel={() => setSel({ ...sel, [r.id]: !sel[r.id] })} open={(type) => setModal({ type, id: r.id })} />)}
-        </div>
-        <div className="row muted" style={{ justifyContent: 'flex-end', gap: 24, fontSize: 14 }}><span>แสดงต่อหน้า 10</span><span>1–{visible.length} จาก {visible.length}</span></div>
+        <div className="row muted" style={{ justifyContent: 'flex-end', gap: 24, fontSize: 14 }}><span>Rows per page: 10</span><span>1–{visible.length} of {visible.length}</span></div>
       </main>
 
       {modal?.type === 'confirm' && cur && (
         <ConfirmModal r={cur} onClose={() => setModal(null)} onSave={(visits) => {
-          update(cur.id, { status: cur.status === 'pending' ? 'confirmed' : cur.status, by: 'nurse', byText: 'ยืนยันโดยพยาบาล 1 ธ.ค. 2569', when: whenText(visits[0].date, visits[0].time), reqIso: visits[0].date, split: visits.length > 1 ? `แบ่งตรวจ ${visits.length} วัน` : '' });
+          update(cur.id, { status: cur.status === 'pending' ? 'confirmed' : cur.status, by: 'nurse', byText: 'ยืนยันโดยพยาบาล 1 ธ.ค. 2569', when: whenText(visits[0].date, visits[0].time), reqIso: visits[0].date, time: visits[0].time, split: visits.length > 1 ? `แบ่งตรวจ ${visits.length} วัน` : '' });
           setModal(null); flash(`ส่งนัดและ QR ให้ ${cur.name} แล้ว`);
         }} />
       )}
       {modal?.type === 'move' && cur && (
-        <MoveModal r={cur} onClose={() => setModal(null)} onSave={(d, t) => { update(cur.id, { when: whenText(d, t), reqIso: d, moved: true }); setModal(null); flash(`เลื่อนนัด ${cur.name} เป็น ${thShort(d)} แล้ว`); }} />
+        <MoveModal r={cur} onClose={() => setModal(null)} onSave={(d, t) => { update(cur.id, { when: whenText(d, t), reqIso: d, time: t, moved: true }); setModal(null); flash(`เลื่อนนัด ${cur.name} เป็น ${thShort(d)} แล้ว`); }} />
       )}
       {modal?.type === 'rebook' && cur && (
         <RebookModal r={cur} onClose={() => setModal(null)} onSave={(d, t, n) => { update(cur.id, { rebooked: whenText(d, t) }); setModal(null); flash(`จองนัดตรวจเพิ่ม ${n} รายการ ให้ ${cur.name} แล้ว`); }} />
@@ -115,60 +112,120 @@ export default function NurseQueue() {
   );
 }
 
-function QueueRow({ r, auto, sel, onSel, open }) {
+const toSlash = (iso) => { const [y, m, d] = iso.split('-'); return `${d}/${m}/${Number(y) + 543}`; };
+
+function DateRange({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const text = value.from ? `${toSlash(value.from)} – ${toSlash(value.to || value.from)}` : 'ทุกวันที่';
+  return (
+    <div className="row wrap" style={{ gap: 10, position: 'relative' }}>
+      <span style={{ fontSize: 15, color: 'var(--ink-2)', whiteSpace: 'nowrap' }}>เลือกวันที่ :</span>
+      <div className="row" style={{ height: 48, border: '1px solid var(--line-2)', borderRadius: 10, background: '#fff', padding: '0 6px 0 14px', gap: 6 }}>
+        <Icon name="calendar" size={20} color="#4A5270" />
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ border: 'none', background: 'none', fontSize: 15, padding: '0 6px', cursor: 'pointer', minWidth: 0, textAlign: 'left', whiteSpace: 'nowrap' }} className="num">{text}</button>
+        {value.from && <button type="button" className="icon-btn" style={{ width: 36, height: 36 }} aria-label="ล้างช่วงวันที่" onClick={() => onChange({ from: '', to: '' })}><Icon name="close" size={16} /></button>}
+        <button type="button" className="icon-btn" style={{ width: 36, height: 36 }} aria-label="เปิดตัวเลือกช่วงวันที่" onClick={() => setOpen(!open)}><Icon name="down" size={16} /></button>
+      </div>
+      {open && (
+        <div className="popover" role="dialog" aria-label="เลือกช่วงวันที่" style={{ right: 0, left: 'auto', width: 360 }}>
+          <DatePicker label="ตั้งแต่วันที่" required={false} value={value.from || '2026-11-26'} onChange={(d) => onChange({ ...value, from: d })} />
+          <DatePicker label="ถึงวันที่" required={false} value={value.to || value.from || '2026-12-31'} onChange={(d) => onChange({ ...value, to: d })} />
+          <div className="pop-foot"><span /><button type="button" className="btn btn-navy btn-sm" onClick={() => setOpen(false)}>ตกลง</button></div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function IntakeGeneral({ r }) {
+  const i = r.intake || {};
+  return (
+    <dl className="dl" style={{ gridTemplateColumns: 'max-content 1fr' }}>
+      <dt>อาการสำคัญ</dt><dd>{i.symptom}</dd>
+      <dt>เป็นมานาน</dt><dd>{i.duration}</dd>
+      <dt>แผนก</dt><dd>{r.dept}</dd>
+      <dt>โรคประจำตัว</dt><dd>{i.disease}</dd>
+      <dt>ยาที่ใช้อยู่</dt><dd>{i.meds}</dd>
+      <dt>แพ้ยา / อาหาร</dt><dd style={{ color: i.allergy && i.allergy !== 'ไม่มี' ? 'var(--bad)' : undefined, fontWeight: i.allergy && i.allergy !== 'ไม่มี' ? 600 : 400 }}>{i.allergy}</dd>
+      <dt>สัญญาณชีพล่าสุด</dt><dd>{r.vitals}</dd>
+    </dl>
+  );
+}
+
+function IntakeCheckup({ r }) {
+  const i = r.intake || {};
+  const k = DA_PKGS[r.pkgCode];
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: '16px 32px' }}>
+      <dl className="dl">
+        <dt>โรคประจำตัว</dt><dd>{i.disease}</dd>
+        <dt>ยาที่ใช้อยู่</dt><dd>{i.meds}</dd>
+        <dt>แพ้ยา / อาหาร</dt><dd style={{ color: i.allergy && i.allergy !== 'ไม่มี' ? 'var(--bad)' : undefined, fontWeight: i.allergy && i.allergy !== 'ไม่มี' ? 600 : 400 }}>{i.allergy}</dd>
+        <dt>สูบบุหรี่</dt><dd>{i.smoke}</dd>
+        <dt>ดื่มแอลกอฮอล์</dt><dd>{i.alcohol}</dd>
+        <dt>ประวัติครอบครัว</dt><dd>{i.family}</dd>
+        <dt>หมายเหตุ</dt><dd>{i.note}</dd>
+      </dl>
+      <div className="stack" style={{ gap: 8 }}>
+        <strong>แพ็กเกจ {pkgLabel(r.pkgCode)} · {k.items} รายการ</strong>
+        <div className="row wrap" style={{ gap: 6 }}>{examItems(r.pkgCode).map((x) => <span key={x} className="tag info">{x}</span>)}</div>
+        <span className="muted" style={{ fontSize: 14 }}>สัญญาณชีพล่าสุด {r.vitals}</span>
+      </div>
+    </div>
+  );
+}
+
+function QueueCard({ r, open }) {
+  const [more, setMore] = useState(false);
   const k = r.pkgCode ? DA_PKGS[r.pkgCode] : null;
   const isNew = r.kind === 'new';
-  let st; let sub; let action;
+  let st = null; let sub = null; let action;
   if (r.status === 'pending') {
-    st = <span className="pill warn">รอพยาบาลยืนยัน</span>;
-    sub = <span className="small" style={{ color: auto && r.left < 24 ? 'var(--bad)' : 'var(--ink-2)' }}>{auto ? `อนุมัติอัตโนมัติในอีก ${r.left} ชม.` : 'อนุมัติอัตโนมัติปิดอยู่'}</span>;
-    action = <button type="button" className="btn btn-primary" onClick={() => open('confirm')}>จัดการคิว</button>;
+    action = <button type="button" className="btn btn-primary btn-pill" onClick={() => open('confirm')}><Icon name="clipboard" />จัดการคิว</button>;
   } else if (r.status === 'confirmed') {
     st = <span className="pill ok">{r.by === 'auto' ? 'ยืนยันแล้ว · อัตโนมัติ' : 'ยืนยันแล้ว'}</span>;
-    sub = <span className="small muted">{r.byText}</span>;
-    action = <button type="button" className="btn btn-outline" onClick={() => open('confirm')}>ดู / แก้ไข</button>;
+    sub = r.byText;
+    action = <button type="button" className="btn btn-outline btn-pill" onClick={() => open('confirm')}><Icon name="clipboard" />ดู / แก้ไขคิว</button>;
   } else {
     st = r.rebooked ? <span className="pill info">จองนัดตรวจเพิ่มแล้ว</span> : <span className="pill bad">ตรวจไม่ครบ {r.doneItems}/{k.items}</span>;
-    sub = <span className="small muted">{r.rebooked ? `นัดเพิ่ม ${r.rebooked}` : `เหลือ ${k.items - r.doneItems} รายการ · ยังไม่มีนัดครั้งถัดไป`}</span>;
-    action = <button type="button" className={`btn ${r.rebooked ? 'btn-outline' : 'btn-primary'}`} onClick={() => open('rebook')}>{r.rebooked ? 'แก้ไขนัดตรวจเพิ่ม' : 'จองนัดตรวจเพิ่ม'}</button>;
+    sub = r.rebooked ? `นัดเพิ่ม ${r.rebooked}` : `เหลือ ${r.remain.map((x) => x.label).join(', ')}`;
+    action = <button type="button" className={`btn btn-pill ${r.rebooked ? 'btn-outline' : 'btn-primary'}`} onClick={() => open('rebook')}><Icon name="calendar" />{r.rebooked ? 'แก้ไขนัดตรวจเพิ่ม' : 'จองนัดตรวจเพิ่ม'}</button>;
   }
   return (
-    <article className="qrow">
-      <div className="qrow-main">
-        <div style={{ width: 24, display: 'flex', justifyContent: 'center' }}>
-          {r.status === 'pending' && <label style={{ display: 'flex', padding: 10, margin: -10, cursor: 'pointer' }}><span className="sr">เลือก {r.name}</span><input type="checkbox" checked={sel} onChange={onSel} style={{ width: 20, height: 20, accentColor: 'var(--primary)' }} /></label>}
-        </div>
-        <Avatar text={r.initial} tint={r.tint} size={52} />
-        <div className="stack" style={{ flex: '999 1 380px', minWidth: 0, gap: 7 }}>
-          <div className="row wrap" style={{ gap: '6px 12px', alignItems: 'baseline' }}>
-            <h2 style={{ fontSize: 19 }}>{r.name}</h2>
-            <span className="muted" style={{ fontSize: 14 }}>{r.hn ? `HN ${r.hn}` : 'ยังไม่มี HN'} · {r.sex} {r.age} ปี</span>
+    <article className={`qcard ${isNew ? 'qcard-general' : 'qcard-checkup'}`}>
+      <div className="qcard-main">
+        <span className="avatar" aria-hidden="true" style={{ width: 64, height: 64, background: '#C9CED9' }}><Icon name="user" size={30} color="#fff" /></span>
+        <div className="stack" style={{ flex: '999 1 380px', minWidth: 0, gap: 8 }}>
+          <div className="row wrap" style={{ gap: '4px 8px', alignItems: 'baseline', fontSize: 16 }}>
+            <h2 style={{ fontSize: 17, fontWeight: 600 }}>{r.name}</h2>
+            <span>/ HN :</span><span className="muted">{r.hn || '–'}</span>
+            <span className="muted">• {r.age} ปี</span>
             {!r.hn && <span className="tag bad">ต้องสร้าง HN</span>}
           </div>
           <div className="row wrap" style={{ gap: 8 }}>
-            <Icon name="clock" size={16} color="#4A5270" />{r.when}
+            <Icon name="clock" size={17} color="#4A5270" />{cardWhen(r)}
             {r.split && <span className="tag pkg" style={{ fontWeight: 600 }}>{r.split}</span>}
             {r.moved && <span className="tag info" style={{ fontWeight: 600 }}>เลื่อนนัดแล้ว</span>}
           </div>
           <div className="row wrap" style={{ gap: 8 }}>
-            <span className={`tag ${isNew ? 'warn' : 'ok'}`}>{isNew ? 'ตรวจใหม่' : 'ตรวจสุขภาพ'}</span>
-            <span className="tag pkg">{k ? pkgLabel(r.pkgCode) : 'อายุรกรรม · ไอเรื้อรัง 2 สัปดาห์'}</span>
-            <span className="tag info">{r.rights}</span>
+            {isNew ? <span className="chip chip-new">ตรวจใหม่</span> : <span className="chip chip-checkup">ตรวจสุขภาพ</span>}
+            {isNew ? <span className="chip chip-dept">{r.dept}</span> : <span className="chip chip-pkg">{pkgLabel(r.pkgCode)}</span>}
+            <span className="chip chip-rights">{r.rights}</span>
           </div>
         </div>
         <div className="stack" style={{ alignItems: 'flex-end', gap: 8, flex: '1 0 auto' }}>
-          {st}{sub}
+          {st}{sub && <span className="small muted" style={{ maxWidth: 320, textAlign: 'right' }}>{sub}</span>}
           <div className="row" style={{ gap: 8 }}>
-            {r.status !== 'incomplete' && <button type="button" className="btn btn-ghost" onClick={() => open('move')}>เลื่อนนัด</button>}
+            {r.status !== 'incomplete' && <button type="button" className="btn btn-ghost btn-pill" onClick={() => open('move')}>เลื่อนนัด</button>}
             {action}
           </div>
         </div>
       </div>
-      <div className="qrow-foot">
-        <span className="row" style={{ gap: 6, color: 'var(--ink)' }}><Icon name="clipboard" size={16} color="#4A5270" />{k ? `${k.items} รายการตรวจ` : 'นัดพบแพทย์ 15 นาที'}</span>
-        <span>{r.vitals}</span>
-        {r.status === 'incomplete' && <strong style={{ color: 'var(--warn)' }}>เหลือ: {r.remain.map((x) => x.label).join(', ')}</strong>}
-      </div>
+      <button type="button" className="qcard-toggle" aria-expanded={more} onClick={() => setMore(!more)}>
+        <span className="row" style={{ gap: 10 }}><Icon name="doc" size={20} />{isNew ? 'ข้อมูลที่คนไข้กรอกมา' : `ข้อมูลที่คนไข้กรอกมา · แบบสอบถามสุขภาพ`}</span>
+        <span className="qcard-chev" style={{ transform: more ? 'rotate(180deg)' : 'none' }}><Icon name="down" size={18} /></span>
+      </button>
+      {more && <div className="qcard-more">{isNew ? <IntakeGeneral r={r} /> : <IntakeCheckup r={r} />}</div>}
     </article>
   );
 }
